@@ -1,0 +1,5 @@
+data/*.tar
+data/GSM*/
+results/*.rds
+*.rds
+.Rhistory

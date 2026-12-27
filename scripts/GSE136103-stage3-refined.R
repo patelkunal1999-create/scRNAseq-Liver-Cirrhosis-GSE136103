@@ -1,0 +1,21 @@
+library(Seurat); library(ggplot2); library(dplyr)
+obj<-readRDS("results/GSE136103-CD45_annotated.rds"); obj<-JoinLayers(obj,assay="RNA"); DefaultAssay(obj)<-"RNA"
+mp<-c("0"="CD8_T","1"="CD4_T","2"="ILC_NK","3"="Treg","4"="Monocyte","5"="NK","6"="cDC2","7"="B_cell","8"="Endothelial_contam","9"="Macrophage","10"="Cholangiocyte_contam","11"="NK_cytotoxic","12"="Proliferating","13"="T_cell","14"="Plasma","15"="Monocyte_DC","16"="Fibroblast_contam","17"="pDC","18"="Mast","19"="cDC1","20"="Unknown_KIT","21"="Endothelial_contam","22"="Interferon_T_NK")
+obj$celltype_refined<-unname(mp[as.character(obj$seurat_clusters)])
+write.csv(data.frame(cluster=names(mp),celltype_refined=mp),"results/cluster_annotation_refined.csv",row.names=FALSE)
+tab<-as.data.frame(table(obj$donor,obj$condition,obj$celltype_refined)); colnames(tab)<-c("donor","condition","celltype","cells")
+# keep only true donor-condition
+keep<-mapply(function(d,c) (d%in%c("GSM4041150","GSM4041153","GSM4041155","GSM4041158","GSM4041160"))==(c=="Healthy"),tab$donor,tab$condition); tab<-tab[keep,]
+tab<-tab%>%group_by(donor)%>%mutate(pct=100*cells/sum(cells))%>%ungroup(); write.csv(tab,"results/celltype_refined_proportions_by_donor.csv",row.names=FALSE)
+stats<-tab%>%group_by(celltype)%>%summarise(healthy_median=median(pct[condition=="Healthy"]),cirrhotic_median=median(pct[condition=="Cirrhotic"]),p_value=wilcox.test(pct[condition=="Healthy"],pct[condition=="Cirrhotic"])$p.value,.groups="drop")
+write.csv(stats,"results/celltype_refined_proportion_stats.csv",row.names=FALSE)
+pdf("results/UMAP_celltype_refined.pdf",width=10,height=7); print(DimPlot(obj,group.by="celltype_refined",label=TRUE,repel=TRUE)); dev.off()
+pdf("results/celltype_refined_proportions.pdf",width=11,height=6); print(ggplot(tab,aes(donor,pct,fill=celltype))+geom_col()+facet_wrap(~condition,scales="free_x")+theme(axis.text.x=element_text(angle=45,hjust=1))); dev.off()
+mac<-subset(obj,subset=celltype_refined=="Macrophage"); mac<-NormalizeData(mac); mac<-FindVariableFeatures(mac,nfeatures=2000); mac<-ScaleData(mac); mac<-RunPCA(mac,npcs=30); mac<-FindNeighbors(mac,dims=1:20); mac<-FindClusters(mac,resolution=0.5); mac<-RunUMAP(mac,dims=1:20)
+pdf("results/macrophage_subcluster_UMAP.pdf",width=12,height=6); print(DimPlot(mac,group.by=c("seurat_clusters","condition"),label=TRUE)); print(FeaturePlot(mac,features=c("TREM2","CD9","MARCO","SPP1","CD163","FCN1"))); dev.off()
+mk<-FindAllMarkers(mac,only.pos=TRUE,min.pct=0.1,logfc.threshold=0.25); write.csv(mk,"results/macrophage_subcluster_markers.csv",row.names=FALSE)
+subtab<-as.data.frame(table(mac$donor,mac$condition,mac$seurat_clusters)); colnames(subtab)<-c("donor","condition","subcluster","cells"); keep<-mapply(function(d,c)(d%in%c("GSM4041150","GSM4041153","GSM4041155","GSM4041158","GSM4041160"))==(c=="Healthy"),subtab$donor,subtab$condition); subtab<-subtab[keep,]%>%group_by(donor)%>%mutate(pct=100*cells/sum(cells))%>%ungroup(); write.csv(subtab,"results/macrophage_subcluster_proportions.csv",row.names=FALSE)
+de<-read.csv("results/macrophage_pseudobulk_DE.csv"); de$sig<-ifelse(de$padj<0.05,"padj<0.05","ns")
+pdf("results/macrophage_DE_volcano.pdf",width=8,height=6); print(ggplot(de,aes(log2FoldChange,-log10(padj),colour=sig))+geom_point(size=1,alpha=.6)+theme_bw()+labs(title="Macrophage pseudobulk DE cirrhotic vs healthy")); dev.off()
+saveRDS(obj,"results/GSE136103-CD45_refined.rds"); saveRDS(mac,"results/macrophage_subclustered.rds")
+writeLines(capture.output(sessionInfo()),"results/sessionInfo_stage3.txt"); cat("STAGE3 DONE\n")
