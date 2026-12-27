@@ -25,3 +25,6 @@ Seurat QC (nFeature >200 & <6000, percent.mt <20 — to be justified from QC vio
 
 ## Limitations
 Exploratory, 5 vs 5 donors, batch/confounding possible, donor heterogeneity. Donor-level replication used; cells are not replicates.
+
+## Clarifications
+Macrophage TREM2/CD9: broad annotated macrophage cluster 9, donor denominators in results summary; subclusters separate stage4. Pseudobulk DESeq2 design ~condition, contrast Cirrhotic vs Healthy, donor unit, 55 genes provisional until count matrix audited. CD8 nominal p=0.032, BH ~0.183 exploratory not significant. Stage4 BH final. QC thresholds nFeature 200-6000, mt<20 standard filters, inspect violins. Data layout data/<GSM>/barcodes.tsv.gz features.tsv.gz matrix.mtx.gz. Run stage1-4 scripts in order from repo root, R 4.4.1 Seurat DESeq2. Implemented independently, adapted Seurat practical concepts.
